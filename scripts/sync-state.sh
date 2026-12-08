@@ -24,7 +24,7 @@ else
   mkdir -p "$WORK"; git -C "$WORK" init -q -b state; git -C "$WORK" remote add origin "$URL"
 fi
 git -C "$WORK" config user.email "office@gbc.local"; git -C "$WORK" config user.name "hermes office"
-rsync -a --checksum --delete \
+rsync -a --checksum \
   --exclude '.git' --exclude '.env' --exclude '*.env' --exclude 'auth.json' \
   --exclude 'logs/' --exclude 'sessions/' --exclude 'cache/' --exclude '*.lock' \
   --exclude 'kanban/' --exclude 'tirith' --exclude 'models_dev_cache.json' \
