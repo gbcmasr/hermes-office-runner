@@ -49,7 +49,7 @@ jobs:
       - name: Restore the office state (masked diagnostics)
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
-          STATE_KEY: ${{ secrets.STATE_KEY }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
         run: |
           set +e
           bash scripts/restore-state.sh 2>&1 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g'
@@ -59,7 +59,7 @@ jobs:
       - name: Sync the state back (probe commit)
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
-          STATE_KEY: ${{ secrets.STATE_KEY }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
         run: |
           set +e
           bash scripts/sync-state.sh probe 2>&1 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g' | tail -12

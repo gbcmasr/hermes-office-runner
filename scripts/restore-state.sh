@@ -4,16 +4,21 @@
 # key can only touch this one repo. Falls back to a bare install.
 set -euo pipefail
 mkdir -p "$HOME/.hermes"
-if [ -z "${STATE_REPO:-}" ] || [ -z "${STATE_KEY:-}" ]; then
-  echo "no STATE_REPO/STATE_KEY - starting with an empty office"; exit 0
+if [ -z "${STATE_REPO:-}" ] || { [ -z "${STATE_TOKEN:-}" ] && [ -z "${STATE_KEY:-}" ]; }; then
+  echo "no STATE_REPO/STATE_TOKEN - starting with an empty office"; exit 0
 fi
-mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"
-chmod 600 "$HOME/.ssh/id_ed25519"
-ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true
-export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
+if [ -n "${STATE_TOKEN:-}" ]; then
+  URL="https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git"
+else
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"
+  chmod 600 "$HOME/.ssh/id_ed25519"
+  ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true
+  export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
+  URL="git@github.com:${STATE_REPO}.git"
+fi
 rm -rf /tmp/state
-git clone --depth 1 --branch state "git@github.com:${STATE_REPO}.git" /tmp/state 2>/dev/null || { echo "state branch missing - empty office"; exit 0; }
+git clone --depth 1 --branch state "$URL" /tmp/state 2>/dev/null || { echo "state branch missing - empty office"; exit 0; }
 rm -rf /tmp/state/.git
 cp -a /tmp/state/. "$HOME/.hermes"/
 echo "state restored: $(find "$HOME/.hermes" -type f | wc -l) files"
