@@ -54,7 +54,7 @@ jobs:
         run: bash scripts/run-gateway.sh
 
       - name: Save state one last time
-        if: always()
+        if: success()
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
           STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
