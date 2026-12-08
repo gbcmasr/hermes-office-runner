@@ -1,0 +1,42 @@
+name: gateway-debug
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: gateway-debug
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out the workflow repo
+        uses: actions/checkout@v4
+      - name: Install Hermes
+        run: bash scripts/install-hermes.sh
+      - name: Write .env from Actions secrets
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: bash scripts/write-env.sh
+      - name: Reach Telegram from the runner (masked)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set +e
+          echo "getMe: $(curl -s -m 20 -o /tmp/me.json -w '%{http_code}' https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe)"
+          python3 -c "import json;d=json.load(open('/tmp/me.json'));print('bot username:', d.get('result',{}).get('username'), '| ok:', d.get('ok'))" 2>/dev/null || echo "getMe body unreadable"
+          echo "getUpdates: $(curl -s -m 20 -o /tmp/up.json -w '%{http_code}' "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?timeout=0&limit=1")"
+          head -c 200 /tmp/up.json | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<TOKEN>/g'; echo
+      - name: Boot the gateway for 100s and print the reason (masked)
+        run: |
+          set +e
+          export PATH="$HOME/.local/bin:$PATH"
+          mkdir -p "$HOME/.hermes/logs"
+          timeout 100 hermes gateway run > /tmp/gw.log 2>&1
+          echo "----- masked gateway lines -----"
+          sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g; s/AIza[0-9A-Za-z_-]{30,}/<GEMINI_KEY>/g; s/gsk_[0-9A-Za-z]{20,}/<GROQ_KEY>/g' /tmp/gw.log \
+            | grep -iE "telegram|error|exception|traceback|conflict|refused|timeout|network" | head -40
+          echo "----- end -----"
