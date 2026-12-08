@@ -9,6 +9,14 @@ LAST_SYNC=0
 while [ "$(date +%s)" -lt "$END" ]; do
   hermes gateway run >> "$HOME/.hermes/logs/gateway.log" 2>&1 &
   GW=$!
+  # Print only a status line (never message content): did Telegram connect?
+  START_LINE=$(wc -l < "$HOME/.hermes/logs/gateway.log" 2>/dev/null || echo 0)
+  for i in $(seq 1 45); do
+    if tail -n +$((START_LINE+1)) "$HOME/.hermes/logs/gateway.log" 2>/dev/null | grep -q "telegram connected"; then
+      echo "TELEGRAM: connected at $(date -u +%FT%TZ)"; break
+    fi
+    sleep 2
+  done
   while kill -0 "$GW" 2>/dev/null && [ "$(date +%s)" -lt "$END" ]; do
     sleep 20
     NOW=$(date +%s)
