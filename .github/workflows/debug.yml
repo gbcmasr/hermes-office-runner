@@ -40,3 +40,27 @@ jobs:
           sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g; s/AIza[0-9A-Za-z_-]{30,}/<GEMINI_KEY>/g; s/gsk_[0-9A-Za-z]{20,}/<GROQ_KEY>/g' /tmp/gw.log \
             | grep -iE "telegram|error|exception|traceback|conflict|refused|timeout|network" | head -40
           echo "----- end -----"
+  state:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the workflow repo
+        uses: actions/checkout@v4
+      - name: Restore the office state (masked diagnostics)
+        env:
+          STATE_REPO: ${{ secrets.STATE_REPO }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: |
+          set +e
+          bash scripts/restore-state.sh 2>&1 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g'
+          echo "restore exit=$?"
+          echo "files under ~/.hermes: $(find $HOME/.hermes -type f 2>/dev/null | wc -l)"
+          echo "SOUL present: $([ -f $HOME/.hermes/SOUL.md ] && echo yes || echo no)"
+      - name: Sync the state back (probe commit)
+        env:
+          STATE_REPO: ${{ secrets.STATE_REPO }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
+        run: |
+          set +e
+          bash scripts/sync-state.sh probe 2>&1 | sed -E 's/[0-9]{6,12}:[A-Za-z0-9_-]{25,}/<BOT_TOKEN>/g' | tail -12
+          echo "sync exit=$?"
