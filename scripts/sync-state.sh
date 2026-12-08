@@ -4,11 +4,17 @@
 # *.env, auth.json, logs, sessions, cache - credentials are rebuilt from Actions
 # secrets on every boot, so no key ever lands in git.
 set -uo pipefail
-[ -n "${STATE_REPO:-}" ] && [ -n "${STATE_KEY:-}" ] || { echo "no state repo configured"; exit 0; }
-mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-[ -f "$HOME/.ssh/id_ed25519" ] || { printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"; chmod 600 "$HOME/.ssh/id_ed25519"; ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true; }
-URL="git@github.com:${STATE_REPO}.git"
-export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
+[ -n "${STATE_REPO:-}" ] || { echo "no state repo configured"; exit 0; }
+if [ -n "${STATE_TOKEN:-}" ]; then
+  URL="https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git"
+elif [ -n "${STATE_KEY:-}" ]; then
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+  [ -f "$HOME/.ssh/id_ed25519" ] || { printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"; chmod 600 "$HOME/.ssh/id_ed25519"; ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true; }
+  URL="git@github.com:${STATE_REPO}.git"
+  export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
+else
+  echo "no state repo configured"; exit 0
+fi
 WORK=/tmp/statepush; rm -rf "$WORK"
 if git clone -q --depth 1 --branch state "$URL" "$WORK" 2>/dev/null; then
   echo "state branch found"
