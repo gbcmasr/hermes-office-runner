@@ -10,7 +10,8 @@ fi
 mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
 printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"
 chmod 600 "$HOME/.ssh/id_ed25519"
-ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true
+export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
 rm -rf /tmp/state
 git clone --depth 1 --branch state "git@github.com:${STATE_REPO}.git" /tmp/state 2>/dev/null || { echo "state branch missing - empty office"; exit 0; }
 rm -rf /tmp/state/.git

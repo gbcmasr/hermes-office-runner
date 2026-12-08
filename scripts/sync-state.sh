@@ -6,8 +6,9 @@
 set -uo pipefail
 [ -n "${STATE_REPO:-}" ] && [ -n "${STATE_KEY:-}" ] || { echo "no state repo configured"; exit 0; }
 mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-[ -f "$HOME/.ssh/id_ed25519" ] || { printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"; chmod 600 "$HOME/.ssh/id_ed25519"; ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null; }
+[ -f "$HOME/.ssh/id_ed25519" ] || { printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"; chmod 600 "$HOME/.ssh/id_ed25519"; ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null || true; }
 URL="git@github.com:${STATE_REPO}.git"
+export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=$HOME/.ssh/known_hosts -i $HOME/.ssh/id_ed25519"
 WORK=/tmp/statepush; rm -rf "$WORK"
 if git clone -q --depth 1 --branch state "$URL" "$WORK" 2>/dev/null; then
   echo "state branch found"
