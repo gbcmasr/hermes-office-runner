@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Save the office to the private state repo (incremental: clone, copy, commit, push).
-# Excluded on purpose: .git, .env, logs, sessions, cache, auth.json (credentials are
-# rebuilt from Actions secrets on every boot, so no key ever lands in git).
+# Auth is a deploy key scoped to that repo only. Excluded on purpose: .git, .env,
+# *.env, auth.json, logs, sessions, cache - credentials are rebuilt from Actions
+# secrets on every boot, so no key ever lands in git.
 set -uo pipefail
-[ -n "${STATE_REPO:-}" ] && [ -n "${STATE_TOKEN:-}" ] || { echo "no state repo configured"; exit 0; }
+[ -n "${STATE_REPO:-}" ] && [ -n "${STATE_KEY:-}" ] || { echo "no state repo configured"; exit 0; }
+mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
+[ -f "$HOME/.ssh/id_ed25519" ] || { printf '%s' "$STATE_KEY" | base64 -d > "$HOME/.ssh/id_ed25519"; chmod 600 "$HOME/.ssh/id_ed25519"; ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null; }
+URL="git@github.com:${STATE_REPO}.git"
 WORK=/tmp/statepush; rm -rf "$WORK"
-URL="https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git"
 if git clone -q --depth 1 --branch state "$URL" "$WORK" 2>/dev/null; then
   echo "state branch found"
 else
@@ -13,8 +16,9 @@ else
 fi
 git -C "$WORK" config user.email "office@gbc.local"; git -C "$WORK" config user.name "hermes office"
 rsync -a --checksum --delete \
-  --exclude '.git' --exclude '.env' --exclude 'logs/' --exclude 'sessions/' \
-  --exclude 'cache/' --exclude 'auth.json' --exclude '*.lock' --exclude 'kanban/' \
+  --exclude '.git' --exclude '.env' --exclude '*.env' --exclude 'auth.json' \
+  --exclude 'logs/' --exclude 'sessions/' --exclude 'cache/' --exclude '*.lock' \
+  --exclude 'kanban/' --exclude 'tirith' --exclude 'models_dev_cache.json' \
   "$HOME/.hermes/" "$WORK"/
 git -C "$WORK" add -A
 if git -C "$WORK" diff --cached --quiet; then echo "nothing to save"; exit 0; fi

@@ -26,7 +26,7 @@ jobs:
       - name: Restore office state from the private state repo
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
-          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
         run: bash scripts/restore-state.sh
 
       - name: Install Hermes
@@ -50,14 +50,14 @@ jobs:
       - name: Run the gateway (5h40m) with state sync
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
-          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
         run: bash scripts/run-gateway.sh
 
       - name: Save state one last time
         if: always()
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
-          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}
         run: bash scripts/sync-state.sh final
 
       - name: Dispatch the next run
