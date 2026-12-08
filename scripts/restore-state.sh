@@ -20,7 +20,12 @@ else
   URL="git@github.com:${STATE_REPO}.git"
 fi
 rm -rf /tmp/state
-git clone --depth 1 --branch state "$URL" /tmp/state 2>/dev/null || { echo "state branch missing - empty office"; exit 0; }
+echo "state token length: ${#STATE_TOKEN}, repo: ${STATE_REPO}"
+if ! git clone --depth 1 --branch state "$URL" /tmp/state > /tmp/clone.log 2>&1; then
+  echo "state branch missing - empty office. git said:"
+  sed -E 's#x-access-token:[^@]*#x-access-token:***#g' /tmp/clone.log | head -6
+  exit 0
+fi
 rm -rf /tmp/state/.git
 cp -a /tmp/state/. "$HOME/.hermes"/
 echo "state restored: $(find "$HOME/.hermes" -type f | wc -l) files"
