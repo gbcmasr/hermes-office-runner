@@ -3,6 +3,8 @@
 # private state repo into $HOME/.hermes. Uses a write-scoped deploy key, so the
 # key can only touch this one repo. Falls back to a bare install.
 set -euo pipefail
+STATE_TOKEN="$(printf '%s' "${STATE_TOKEN:-}" | tr -d '\r\n')"
+STATE_REPO="$(printf '%s' "${STATE_REPO:-}" | tr -d '\r\n')"
 mkdir -p "$HOME/.hermes"
 if [ -z "${STATE_REPO:-}" ] || { [ -z "${STATE_TOKEN:-}" ] && [ -z "${STATE_KEY:-}" ]; }; then
   echo "no STATE_REPO/STATE_TOKEN - starting with an empty office"; exit 0
