@@ -4,6 +4,8 @@
 # *.env, auth.json, logs, sessions, cache - credentials are rebuilt from Actions
 # secrets on every boot, so no key ever lands in git.
 set -uo pipefail
+STATE_TOKEN="$(printf '%s' "${STATE_TOKEN:-}" | tr -d '\r\n')"
+STATE_REPO="$(printf '%s' "${STATE_REPO:-}" | tr -d '\r\n')"
 [ -n "${STATE_REPO:-}" ] || { echo "no state repo configured"; exit 0; }
 if [ -n "${STATE_TOKEN:-}" ]; then
   URL="https://x-access-token:${STATE_TOKEN}@github.com/${STATE_REPO}.git"
