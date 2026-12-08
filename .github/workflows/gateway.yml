@@ -1,0 +1,67 @@
+name: hermes-gateway
+
+# Free on public repos. Each job is capped at 6h by GitHub; we run ~5h40m and
+# then dispatch the next run so the office stays up with a 1-3 minute seam.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 */6 * * *"
+
+concurrency:
+  group: hermes-gateway          # only one Telegram long-poller at a time (409 otherwise)
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write                 # needed to dispatch the next run
+
+jobs:
+  gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Check out the workflow repo
+        uses: actions/checkout@v4
+
+      - name: Restore office state from the private state repo
+        env:
+          STATE_REPO: ${{ secrets.STATE_REPO }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+        run: bash scripts/restore-state.sh
+
+      - name: Install Hermes
+        run: bash scripts/install-hermes.sh
+
+      - name: Write .env from Actions secrets
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GOOGLE_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: bash scripts/write-env.sh
+
+      - name: Rebuild the credential pool from secrets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+        run: bash scripts/credentials.sh
+
+      - name: Run the gateway (5h40m) with state sync
+        env:
+          STATE_REPO: ${{ secrets.STATE_REPO }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+        run: bash scripts/run-gateway.sh
+
+      - name: Save state one last time
+        if: always()
+        env:
+          STATE_REPO: ${{ secrets.STATE_REPO }}
+          STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
+        run: bash scripts/sync-state.sh final
+
+      - name: Dispatch the next run
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run gateway.yml --repo "$GITHUB_REPOSITORY"
