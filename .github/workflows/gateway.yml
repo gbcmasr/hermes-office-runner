@@ -61,7 +61,10 @@ jobs:
         run: bash scripts/sync-state.sh final
 
       - name: Dispatch the next run
-        if: always() && hashFiles('OFFICE_HALT') == '' && hashFiles('NO_EVIDENCE') == ''
+        # Only hand over after a clean window. A cancelled or failed run must not
+        # spawn a replacement (that is what made cancels fight with state pushes);
+        # the hourly watchdog restarts the gateway when nothing is running.
+        if: success() && hashFiles('OFFICE_HALT') == '' && hashFiles('NO_EVIDENCE') == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run gateway.yml --repo "$GITHUB_REPOSITORY"
