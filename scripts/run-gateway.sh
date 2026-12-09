@@ -37,3 +37,8 @@ while [ "$(date +%s)" -lt "$END" ]; do
   bash scripts/sync-state.sh restart || true
   [ "$(date +%s)" -lt "$END" ] && { echo "gateway exited — restarting in 10s"; sleep 10; }
 done
+# The window is over: end cleanly so the job succeeds and the final state save
+# + next-run dispatch still run. Without this the last test returns 1 and the
+# whole run is marked failed, skipping "Save state one last time".
+echo "window finished at $(date -u +%FT%TZ) - exiting clean"
+exit 0
