@@ -1,4 +1,10 @@
 #!/usr/bin/env bash
+# HALT guard: while OFFICE_HALT exists, never start the gateway (no Telegram traffic).
+if [ -f "${GITHUB_WORKSPACE:-$PWD}/OFFICE_HALT" ]; then
+  echo "OFFICE HALTED at $(date -u +%FT%TZ) - gateway not started (see OFFICE_HALT)"
+  bash scripts/sync-state.sh final || true
+  exit 0
+fi
 # Run the gateway for ~5h40m, syncing state every 5 minutes and restarting the
 # process if it dies. GitHub kills the job at 6h; the workflow then dispatches
 # the next run, so the office is never down for more than a couple of minutes.

@@ -61,7 +61,7 @@ jobs:
         run: bash scripts/sync-state.sh final
 
       - name: Dispatch the next run
-        if: always()
+        if: always() && hashFiles('OFFICE_HALT') == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run gateway.yml --repo "$GITHUB_REPOSITORY"
