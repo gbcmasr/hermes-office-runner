@@ -26,6 +26,7 @@ if ! git clone --depth 1 --branch state "$URL" /tmp/state > /tmp/clone.log 2>&1;
   sed -E 's#x-access-token:[^@]*#x-access-token:***#g' /tmp/clone.log | head -6
   exit 0
 fi
+git -C /tmp/state log -1 --format="%cI  %s" > /tmp/state/.state_head 2>/dev/null || true
 rm -rf /tmp/state/.git
 cp -a /tmp/state/. "$HOME/.hermes"/
 echo "state restored: $(find "$HOME/.hermes" -type f | wc -l) files"

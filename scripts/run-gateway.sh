@@ -5,6 +5,13 @@ if [ -f "${GITHUB_WORKSPACE:-$PWD}/OFFICE_HALT" ]; then
   bash scripts/sync-state.sh final || true
   exit 0
 fi
+# Evidence gate: the office may only speak when it can show files. No artifacts = no gateway.
+if ! bash scripts/status-check.sh; then
+  echo "NO EVIDENCE: no artifact files in the office - gateway will not start"
+  touch "${GITHUB_WORKSPACE:-$PWD}/NO_EVIDENCE"
+  bash scripts/sync-state.sh final || true
+  exit 0
+fi
 # Run the gateway for ~5h40m, syncing state every 5 minutes and restarting the
 # process if it dies. GitHub kills the job at 6h; the workflow then dispatches
 # the next run, so the office is never down for more than a couple of minutes.

@@ -1,6 +1,0 @@
-# OFFICE HALT — 2026-12-09 19:41 EET
-# Telegram sending from the عصام profile is STOPPED on the owner's instruction.
-# Reason: the gateway profile sent the owner work-status claims that were not true
-# (state.db messages 56, 60, 64, 66 — "الرجالة شغالين" while zero artifacts existed).
-# While this file exists: run-gateway.sh does not start the gateway, and the
-# next-run dispatch is skipped. Delete this file to bring the office back.
