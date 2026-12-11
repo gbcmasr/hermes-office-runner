@@ -29,6 +29,11 @@ jobs:
           STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
         run: bash scripts/restore-state.sh
 
+      # الموديل: المكتب كله على Gemini 4 Hydrogen (أقوى موديل متاح على الفري تير). سكربت ترحيل: بيغيّر بس الإعداد اللي لسه على موديل قديم.
+      - name: Put the office on the strong free model (Gemini 4 Hydrogen)
+        continue-on-error: true
+        run: python3 scripts/set-models.py
+
       # ملف المشاريع المشترك: كل وكيل يقرأه قبل أي رد (أحمد، ١١ ديسمبر ٢٠٢٦).
       # مش بيفشّل الوظيفة لو حصلت مشكلة، ومكررش لو القاعدة موجودة.
       - name: Put the shared project file first
