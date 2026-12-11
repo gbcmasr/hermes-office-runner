@@ -11,6 +11,10 @@ H="$HOME/.hermes"
 mkdir -p "$H/memories/outbox/sent"
 for f in "$H"/memories/outbox/*.md; do
   [ -f "$f" ] || continue
+  # ملف اتبعت قبل كده ورجع مع الاسترجاع: اتمسح محليًا وميتبعتش تاني
+  if [ -f "$H/memories/outbox/sent/$(basename "$f")" ]; then
+    rm -f "$f"; echo "already sent, removed resurrected copy: $(basename "$f")"; continue
+  fi
   echo "outbox: $(basename "$f")"
   python3 - "$f" "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_ALLOWED_USERS" <<'PY'
 import sys, pathlib, urllib.parse, urllib.request
@@ -51,9 +55,16 @@ if ! command -v hermes >/dev/null 2>&1; then
 fi
 for f in "$H"/memories/inbox/*.md; do
   [ -f "$f" ] || continue
-  echo "dispatch: $(basename "$f")"
-  setsid nohup bash -c 'timeout 5400 hermes -p joker -z "$1" >> "$2" 2>&1; echo "exit=$?" >> "$2"' \
-    _ "$(cat "$f")" "$H/memories/inbox/dispatch.log" >/dev/null 2>&1 &
+  if [ -f "$H/memories/inbox/dispatched/$(basename "$f")" ]; then
+    rm -f "$f"; echo "already dispatched, removed resurrected copy: $(basename "$f")"; continue
+  fi
+  # أول سطر في أمر الشغل يقدر يحدد البروفايل: "profile: platform"
+  prof="$(head -1 "$f" | sed -n 's/^profile:[[:space:]]*\([a-z0-9_-]*\).*/\1/p')"
+  [ -n "$prof" ] || prof="joker"
+  echo "dispatch: $(basename "$f") -> profile $prof"
+  echo "dispatch $(basename "$f") -> $prof at $(date -u +%FT%TZ)" >> "$H/memories/inbox/dispatch.log"
+  setsid nohup bash -c 'timeout 5400 hermes -p "$1" -z "$2" >> "$3" 2>&1; echo "exit=$?" >> "$3"' \
+    _ "$prof" "$(cat "$f")" "$H/memories/inbox/dispatch.log" >/dev/null 2>&1 &
   sleep 1
   mv "$f" "$H/memories/inbox/dispatched/" 2>/dev/null && echo "dispatched -> dispatched/"
 done
