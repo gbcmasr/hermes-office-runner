@@ -29,6 +29,12 @@ jobs:
           STATE_TOKEN: ${{ secrets.STATE_TOKEN }}
         run: bash scripts/restore-state.sh
 
+      # ملف المشاريع المشترك: كل وكيل يقرأه قبل أي رد (أحمد، ١١ ديسمبر ٢٠٢٦).
+      # مش بيفشّل الوظيفة لو حصلت مشكلة، ومكررش لو القاعدة موجودة.
+      - name: Put the shared project file first
+        continue-on-error: true
+        run: bash scripts/inject-spine.sh
+
       - name: Install Hermes
         run: bash scripts/install-hermes.sh
 
