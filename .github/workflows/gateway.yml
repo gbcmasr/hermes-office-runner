@@ -53,6 +53,14 @@ jobs:
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
         run: bash scripts/credentials.sh
 
+      # طابور المكتب: رسايل جاهزة لأحمد على تليجرام + أوامر شغل تتنفّذ عن طريق الجوكر.
+      - name: Deliver queued messages and work orders
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALLOWED_USERS: ${{ secrets.TELEGRAM_ALLOWED_USERS }}
+        run: bash scripts/run-office-queue.sh
+
       - name: Run the gateway (5h40m) with state sync
         env:
           STATE_REPO: ${{ secrets.STATE_REPO }}
