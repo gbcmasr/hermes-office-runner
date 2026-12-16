@@ -52,6 +52,12 @@ done
 #  - ok       : اتنفّذ بنجاح → ميتكررش
 #  - fail     : فشل حقيقي (قطع، خطأ في الكود) → محاولة تانية، بحد أقصى مرتين
 #  - blocked  : حاجز من بره (كوته الموديل / 429) → يتعاد في أول إقلاع بعده من غير ما يتحسب عليه
+#
+# سياسة الموديل (قرار أحمد، ١٦ ديسمبر ٢٠٢٦ ١٠:٣٩ م): الافتراضي موديل خفيف لكل
+# المكتب، والأمر التقيل بيطلب القوي بنفسه بسطر "# model: <اسم الموديل>" في أول
+# الأمر. ولو الأمر وقع على 429/كوته، بيتعاد على الموديل اللي بعده في السلّم بدل
+# ما يفشل بعد المحاولات — نفس اللي بيحصل في الشات.
+LADDER="gemini-3.8-flash|google openai/gpt-oss-120b|groq"
 mkdir -p "$H/memories/inbox/dispatched" "$H/memories/inbox/status"
 if ! command -v hermes >/dev/null 2>&1; then
   echo "hermes not on PATH - inbox left for the next run"
@@ -84,22 +90,47 @@ for f in "$H"/memories/inbox/*.md; do
   # أول سطر في أمر الشغل يقدر يحدد البروفايل: "profile: platform"
   prof="$(head -1 "$f" | sed -n 's/^profile:[[:space:]]*\([a-z0-9_-]*\).*/\1/p')"
   [ -n "$prof" ] || prof="joker"
-  echo "dispatch: $b -> profile $prof"
-  echo "dispatch $b -> $prof at $(date -u +%FT%TZ)" >> "$H/memories/inbox/dispatch.log"
+  # وسطر "# model:" بيحدد موديل الأمر (للشغل التقيل بس)
+  model="$(head -5 "$f" | sed -n 's/^#\?[[:space:]]*model:[[:space:]]*\([A-Za-z0-9._\/-]*\).*/\1/p' | head -1)"
+  echo "dispatch: $b -> profile $prof${model:+ (model $model)}"
+  echo "dispatch $b -> $prof${model:+ model=$model} at $(date -u +%FT%TZ)" >> "$H/memories/inbox/dispatch.log"
   setsid nohup bash -c '
-    log="$4"
-    timeout 5400 hermes -p "$1" -z "$2" >> "$log" 2>&1
+    prof="$1"; order="$2"; st="$3"; log="$4"; model="$5"; ladder="$6"
+    run_one() {   # $1=موديل  $2=مزوّد  $3=مهلة  $4=ملف الخرج
+      if [ -n "$1" ] && [ -n "$2" ]; then
+        timeout "$3" hermes -p "$prof" --provider "$2" -m "$1" -z "$order" > "$4" 2>&1
+      elif [ -n "$1" ]; then
+        timeout "$3" hermes -p "$prof" -m "$1" -z "$order" > "$4" 2>&1
+      else
+        timeout "$3" hermes -p "$prof" -z "$order" > "$4" 2>&1
+      fi
+    }
+    out="/tmp/office-order-$$.log"
+    echo "--- attempt 1 model=${model:-profile-default} at $(date -u +%FT%TZ)" >> "$log"
+    if [ -n "$model" ]; then run_one "$model" "" 5400 "$out"; else run_one "" "" 5400 "$out"; fi
     rc=$?
-    tail_txt="$(tail -n 60 "$log")"
-    if printf "%s" "$tail_txt" | grep -qiE "HTTP 429|quota|rate.?limit"; then
-      printf "blocked:quota %s\n" "$(date -u +%FT%TZ)" > "$3"
-    elif [ $rc -ne 0 ] || printf "%s" "$tail_txt" | grep -qiE "Response truncated due to output length|Traceback|API call failed"; then
-      printf "fail:rc=%s %s\n" "$rc" "$(date -u +%FT%TZ)" > "$3"
+    cat "$out" >> "$log"
+    n=0
+    for entry in $ladder; do
+      printf "%s" "$(cat "$out")" | grep -qiE "HTTP 429|quota|rate.?limit" || break
+      n=$((n + 1))
+      [ "$n" -gt 2 ] && break
+      m="${entry%%|*}"; p="${entry#*|}"
+      echo "--- attempt $((n + 1)) model=$m ($p) after a quota/429 block at $(date -u +%FT%TZ)" >> "$log"
+      run_one "$m" "$p" 2400 "$out"
+      rc=$?
+      cat "$out" >> "$log"
+    done
+    last="$(cat "$out")"
+    if printf "%s" "$last" | grep -qiE "HTTP 429|quota|rate.?limit"; then
+      printf "blocked:quota %s\n" "$(date -u +%FT%TZ)" > "$st"
+    elif [ $rc -ne 0 ] || printf "%s" "$last" | grep -qiE "Response truncated due to output length|Traceback|API call failed"; then
+      printf "fail:rc=%s %s\n" "$rc" "$(date -u +%FT%TZ)" > "$st"
     else
-      printf "ok %s\n" "$(date -u +%FT%TZ)" > "$3"
+      printf "ok %s\n" "$(date -u +%FT%TZ)" > "$st"
     fi
     echo "exit=$rc" >> "$log"
-  ' _ "$prof" "$(cat "$f")" "$st" "$H/memories/inbox/dispatch.log" >/dev/null 2>&1 &
+  ' _ "$prof" "$(cat "$f")" "$st" "$H/memories/inbox/dispatch.log" "$model" "$LADDER" >/dev/null 2>&1 &
   sleep 1
   mv "$f" "$H/memories/inbox/dispatched/" 2>/dev/null && echo "dispatched -> dispatched/"
 done
