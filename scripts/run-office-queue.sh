@@ -54,10 +54,15 @@ done
 #  - blocked  : حاجز من بره (كوته الموديل / 429) → يتعاد في أول إقلاع بعده من غير ما يتحسب عليه
 #
 # سياسة الموديل (قرار أحمد، ١٦ ديسمبر ٢٠٢٦ ١٠:٣٩ م): الافتراضي موديل خفيف لكل
-# المكتب، والأمر التقيل بيطلب القوي بنفسه بسطر "# model: <اسم الموديل>" في أول
-# الأمر. ولو الأمر وقع على 429/كوته، بيتعاد على الموديل اللي بعده في السلّم بدل
-# ما يفشل بعد المحاولات — نفس اللي بيحصل في الشات.
-LADDER="gemini-3.8-flash|google openai/gpt-oss-120b|groq"
+# المكتب، والأمر التقيل بيطلب القوي بنفسه بسطر "# model: <اسم الموديل>" في أول الأمر.
+#
+# التعامل مع الـ429:
+#  - لو الرسالة بتقول «per minute» / input_token_count (حد الدقيقة) → نستنى الدقيقة
+#    تعدي ونعيد نفس الموديل، لأن تبديل الموديل مش بيحل حد بالدقيقة.
+#  - لو حاجز تاني (كوته يومية) → ننزل على السلّم: 3.8-flash وبعده groq.
+#  - ملاحظة: مدخلات النداء الواحد في المكتب كبيرة (~٨٠ ألف توكن)، وحد الدقيقة في
+#    الموديل الخفيف ٢٥٠ ألف، يعني ٣ نداءات في الدقيقة بتعدّيه. عشان كده الاستنان.
+LADDER="gemini-3.8-flash| openai/gpt-oss-120b|groq"
 mkdir -p "$H/memories/inbox/dispatched" "$H/memories/inbox/status"
 if ! command -v hermes >/dev/null 2>&1; then
   echo "hermes not on PATH - inbox left for the next run"
@@ -96,6 +101,7 @@ for f in "$H"/memories/inbox/*.md; do
   echo "dispatch $b -> $prof${model:+ model=$model} at $(date -u +%FT%TZ)" >> "$H/memories/inbox/dispatch.log"
   setsid nohup bash -c '
     prof="$1"; order="$2"; st="$3"; log="$4"; model="$5"; ladder="$6"
+    WAIT="${OFFICE_TPM_WAIT:-90}"
     run_one() {   # $1=موديل  $2=مزوّد  $3=مهلة  $4=ملف الخرج
       if [ -n "$1" ] && [ -n "$2" ]; then
         timeout "$3" hermes -p "$prof" --provider "$2" -m "$1" -z "$order" > "$4" 2>&1
@@ -105,18 +111,31 @@ for f in "$H"/memories/inbox/*.md; do
         timeout "$3" hermes -p "$prof" -z "$order" > "$4" 2>&1
       fi
     }
+    failed() { printf "%s" "$(cat "$out")" | grep -qiE "HTTP 429|quota|rate.?limit"; }
+    perminute() { printf "%s" "$(cat "$out")" | grep -qiE "per minute|per_minute|input_token_count|tokens per minute|TPM"; }
     out="/tmp/office-order-$$.log"
     echo "--- attempt 1 model=${model:-profile-default} at $(date -u +%FT%TZ)" >> "$log"
     if [ -n "$model" ]; then run_one "$model" "" 5400 "$out"; else run_one "" "" 5400 "$out"; fi
     rc=$?
     cat "$out" >> "$log"
-    n=0
-    for entry in $ladder; do
-      printf "%s" "$(cat "$out")" | grep -qiE "HTTP 429|quota|rate.?limit" || break
+    set -- $ladder
+    n=0; waited=0
+    while failed; do
       n=$((n + 1))
-      [ "$n" -gt 2 ] && break
+      [ "$n" -gt 3 ] && break
+      if [ "$waited" = "0" ] && perminute; then
+        waited=1
+        echo "--- per-minute limit hit: waiting ${WAIT}s then retrying the same model at $(date -u +%FT%TZ)" >> "$log"
+        sleep "$WAIT"
+        run_one "$model" "" 5400 "$out"
+        rc=$?
+        cat "$out" >> "$log"
+        continue
+      fi
+      [ $# -eq 0 ] && break
+      entry="$1"; shift
       m="${entry%%|*}"; p="${entry#*|}"
-      echo "--- attempt $((n + 1)) model=$m ($p) after a quota/429 block at $(date -u +%FT%TZ)" >> "$log"
+      echo "--- attempt $((n + 1)) model=$m${p:+ ($p)} after a quota/429 block at $(date -u +%FT%TZ)" >> "$log"
       run_one "$m" "$p" 2400 "$out"
       rc=$?
       cat "$out" >> "$log"
